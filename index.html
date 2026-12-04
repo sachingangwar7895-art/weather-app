@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body {
+            background: linear-gradient(135deg, #0f172a, #1e3a8a);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .weather-container {
+            background-color: rgba(30, 41, 59, 0.9);
+            padding: 30px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+        h1 { color: #38bdf8; margin-bottom: 20px; font-size: 26px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search-box input {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+        .search-box button {
+            padding: 12px 20px;
+            background-color: #38bdf8;
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .search-box button:hover { background-color: #0284c7; color: white; }
+        .status-msg { color: #94a3b8; font-size: 16px; margin-bottom: 10px; }
+        .weather-card {
+            background-color: #0f172a;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 15px;
+        }
+        .hidden { display: none; }
+        .city-name { font-size: 24px; font-weight: bold; margin-bottom: 8px; }
+        .temp { font-size: 48px; font-weight: bold; color: #38bdf8; margin: 10px 0; }
+        .condition { font-size: 18px; color: #cbd5e1; margin-bottom: 20px; }
+        .details {
+            display: flex;
+            justify-content: space-around;
+            border-top: 1px solid #334155;
+            padding-top: 15px;
+            font-size: 15px;
+        }
+        .details div span { display: block; color: #94a3b8; font-size: 13px; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+    <div class="weather-container">
+        <h1>🌤️ Weather App</h1>
+        <div class="search-box">
+            <input type="text" id="cityInput" placeholder="Enter city (e.g., Bareilly, Delhi, Mumbai)...">
+            <button id="searchBtn">Search</button>
+        </div>
+
+        <p id="statusMsg" class="status-msg"></p>
+
+        <div id="weatherCard" class="weather-card hidden">
+            <div id="cityName" class="city-name"></div>
+            <div id="temp" class="temp"></div>
+            <div id="condition" class="condition"></div>
+            <div class="details">
+                <div><span>💧 Humidity</span><strong id="humidity"></strong></div>
+                <div><span>💨 Wind Speed</span><strong id="wind"></strong></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const cityInput = document.getElementById("cityInput");
+        const searchBtn = document.getElementById("searchBtn");
+        const statusMsg = document.getElementById("statusMsg");
+        const weatherCard = document.getElementById("weatherCard");
+
+        async function getWeather() {
+            const city = cityInput.value.trim();
+            if (!city) {
+                statusMsg.textContent = "⚠️ Please enter a city name.";
+                weatherCard.classList.add("hidden");
+                return;
+            }
+
+            statusMsg.textContent = "⏳ Fetching weather...";
+            weatherCard.classList.add("hidden");
+
+            try {
+                // 1. शहर के नाम से Latitude और Longitude निकालना
+                const geoUrl = `https://open-meteo.com{encodeURIComponent(city)}&count=1&language=en&format=json`;
+                const geoRes = await fetch(geoUrl);
+                const geoData = await geoRes.json();
+
+                if (!geoData.results || geoData.results.length === 0) {
+                    statusMsg.textContent = "❌ City not found!";
+                    return;
+                }
+
+                const place = geoData.results[0];
+
+                // 2. लाइव तापमान, नमी और हवा की गति निकालना
+                const weatherUrl = `https://open-meteo.com{place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`;
+                const weatherRes = await fetch(weatherUrl);
+                const weatherData = await weatherRes.json();
+                const current = weatherData.current;
+
+                statusMsg.textContent = "";
+                document.getElementById("cityName").textContent = `${place.name}, ${place.country}`;
+                document.getElementById("temp").textContent = `${Math.round(current.temperature_2m)}°C`;
+                document.getElementById("condition").textContent = getWeatherText(current.weather_code);
+                document.getElementById("humidity").textContent = `${current.relative_humidity_2m}%`;
+                document.getElementById("wind").textContent = `${current.wind_speed_10m} km/h`;
+
+                weatherCard.classList.remove("hidden");
+            } catch (error) {
+                statusMsg.textContent = "❌ Error fetching weather data.";
+            }
+        }
+
+        function getWeatherText(code) {
+            if (code === 0) return "☀️ Clear Sky";
+            if (code <= 3) return "⛅ Partly Cloudy";
+            if (code <= 48) return "🌫️ Foggy";
+            if (code <= 67) return "🌧️ Rainy";
+            if (code <= 77) return "❄️ Snowfall";
+            if (code <= 82) return "🌦️ Rain Showers";
+            return "⛈️ Thunderstorm";
+        }
+
+        searchBtn.addEventListener("click", getWeather);
+        cityInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") getWeather();
+        });
+    </script>
+</body>
+</html>
